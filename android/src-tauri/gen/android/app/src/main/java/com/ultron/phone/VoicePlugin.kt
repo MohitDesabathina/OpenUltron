@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -59,6 +61,7 @@ class QrArgs {
 )
 class VoicePlugin(private val activity: Activity) : Plugin(activity) {
     private var recognizer: SpeechRecognizer? = null
+    private var turn = 0 // counts listens and stops, so a late second try knows it isn't wanted any more
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private val speaking = ConcurrentHashMap<String, Invoke>()
@@ -91,7 +94,8 @@ class VoicePlugin(private val activity: Activity) : Plugin(activity) {
         else invoke.reject("Microphone permission denied")
     }
 
-    private fun startListening(invoke: Invoke) {
+    /** again: a second try, after the speech service dropped the first one. */
+    private fun startListening(invoke: Invoke, again: Boolean = false) {
         val args = invoke.parseArgs(ListenArgs::class.java)
         activity.runOnUiThread {
             if (!SpeechRecognizer.isRecognitionAvailable(activity)) {
@@ -99,6 +103,7 @@ class VoicePlugin(private val activity: Activity) : Plugin(activity) {
                 return@runOnUiThread
             }
             recognizer?.destroy()
+            val mine = ++turn
             val r = SpeechRecognizer.createSpeechRecognizer(activity)
             recognizer = r
             var answered = false
@@ -116,6 +121,17 @@ class VoicePlugin(private val activity: Activity) : Plugin(activity) {
                 override fun onError(error: Int) {
                     if (answered) return
                     when (error) {
+                        // Some phones (Honor, Pixel 11) drop their speech service now and then: connect once more.
+                        SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> {
+                            answered = true
+                            r.destroy()
+                            recognizer = null
+                            if (again) invoke.reject("Your phone's speech service isn't answering. Tap the core to try again.")
+                            // A new connection made while the old one still closes is dropped with it: wait.
+                            else Handler(Looper.getMainLooper()).postDelayed({
+                                if (turn == mine) startListening(invoke, true) else invoke.resolve(JSObject().apply { put("text", "") })
+                            }, 1_000)
+                        }
                         // silence, nothing matched, or cut off by stop: just listen again
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
                         SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> heard("")
@@ -154,7 +170,7 @@ class VoicePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun stop(invoke: Invoke) {
-        activity.runOnUiThread { recognizer?.cancel() }
+        activity.runOnUiThread { turn++; recognizer?.cancel() }
         tts?.stop()
         speaking.values.forEach { it.resolve() }
         speaking.clear()
