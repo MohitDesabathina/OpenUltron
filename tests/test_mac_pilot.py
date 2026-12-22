@@ -134,6 +134,15 @@ real = pytest.mark.skipif(
 mac_only = pytest.mark.skipif(not MAC, reason="needs macOS")
 
 
+def test_esc_stops_mac_key_presses(mac_dc, monkeypatch):
+    pressed = []
+    monkeypatch.setattr(mac_dc, "_mac_press", pressed.append)
+    mac_dc.press("cmd+t")
+    monkeypatch.setattr(mac_dc, "HALT", lambda: True)
+    mac_dc.press("cmd+w")
+    assert pressed == ["cmd+t"]
+
+
 @mac_only
 def test_key_plan():
     cmd, shift, ctrl = (mac._FLAGS[k] for k in ("cmd", "shift", "ctrl"))

@@ -200,7 +200,9 @@ def test_open_app_understands_edge_browser(monkeypatch):
 
 
 def test_esc_twice_stops_a_run(monkeypatch):
-    keys = iter([True, False, True] + [False] * 400)
+    keys = iter(
+        [False, True, False, True] + [False] * 400
+    )  # first: an old press, forgotten
     monkeypatch.setattr(p, "_esc_down", lambda: next(keys, False))
     stop = p._Stop()
     for _ in range(80):
@@ -216,3 +218,17 @@ def test_reads_esc_and_the_pointer_on_windows():
     assert p._esc_down() in (True, False)
     x, y = p._cursor_pos()
     assert isinstance(x, int) and isinstance(y, int)
+
+
+def test_typed_text_may_run_over_several_lines():
+    reply = 'type "one\ntwo\nthree"\npress enter\n'
+    for size in (1, 7, 100):  # however the stream is cut
+        chunks = [reply[i : i + size] for i in range(0, len(reply), size)]
+        got = [p.parse(line) for line in p._lines(chunks)]
+        assert got[0] == ("type", {"text": "one\ntwo\nthree", "id": None})
+        assert got[1] == ("press", {"keys": "enter"}) and len(got) == 2
+
+
+def test_a_quote_that_never_closes_types_nothing():
+    lines = list(p._lines(['type "one\ntwo\n', "press enter"]))
+    assert [p.parse(line) for line in lines] == [None]
