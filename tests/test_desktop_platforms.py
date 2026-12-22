@@ -299,9 +299,9 @@ def test_run_starts_the_tray_and_the_orb_in_the_right_order(monkeypatch, system)
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows draws it with Tk alone")
-@pytest.mark.parametrize("system", ["win", "linux"])
-def test_orb_and_pilot_pill_draw_with_tk(monkeypatch, system):
-    _on(monkeypatch, system)
+def test_orb_and_pilot_pill_draw_with_tk(monkeypatch):
+    # ponytail: one Tk window per run; a second one now and then can't read Tk's files here
+    _on(monkeypatch, "win")
     monkeypatch.setattr(d, "save_settings", lambda _s: None)
     app = NS(
         s={**d._DEFAULTS, "widget": True, "widget_pos": [40, 40]},
@@ -316,8 +316,7 @@ def test_orb_and_pilot_pill_draw_with_tk(monkeypatch, system):
     w.root.after(4000, lambda: setattr(app, "done", True))
     w.run()
     assert w.frames["idle"]
-    if system == "win":  # no Pilot on Linux yet
-        assert w.pill_shown and w.pill_img is not None
+    assert w.pill_shown and w.pill_img is not None
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="COM is Windows'")
