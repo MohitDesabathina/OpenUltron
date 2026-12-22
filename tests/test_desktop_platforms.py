@@ -41,8 +41,15 @@ def test_starts_omniroute_only_when_installed(monkeypatch, tmp_path, installed):
     monkeypatch.setattr(d, "_port_open", lambda _p: False)
     monkeypatch.setattr(d, "_find_omniroute", lambda: "omni" if installed else None)
     monkeypatch.setattr(d.subprocess, "Popen", lambda cmd, **_k: started.append(cmd))
-    monkeypatch.setattr(d, "_api_port", lambda: (_ for _ in ()).throw(StopIteration))
-    with pytest.raises(StopIteration):  # the rest of the start is tested elsewhere
+
+    class Enough(Exception):
+        pass
+
+    def enough():
+        raise Enough
+
+    monkeypatch.setattr(d, "_api_port", enough)
+    with pytest.raises(Enough):  # the rest of the start is tested elsewhere
         d.ensure_services()
     assert started == ([["omni", "--no-open"]] if installed else [])
     d._CHILDREN.clear()
