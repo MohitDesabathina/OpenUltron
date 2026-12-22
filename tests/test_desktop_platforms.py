@@ -300,7 +300,7 @@ def test_run_starts_the_tray_and_the_orb_in_the_right_order(monkeypatch, system)
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows draws it with Tk alone")
 def test_orb_and_pilot_pill_draw_with_tk(monkeypatch):
-    # ponytail: one Tk window per run; a second one now and then can't read Tk's files here
+    # ponytail: one Tk window per run; a second is flaky here (can't read Tk's files)
     _on(monkeypatch, "win")
     monkeypatch.setattr(d, "save_settings", lambda _s: None)
     app = NS(
