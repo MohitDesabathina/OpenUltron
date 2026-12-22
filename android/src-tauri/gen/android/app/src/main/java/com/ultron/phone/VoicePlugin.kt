@@ -137,18 +137,20 @@ class VoicePlugin(private val activity: Activity) : Plugin(activity) {
                 answer(invoke, results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull() ?: "")
             }
             override fun onError(error: Int) {
-                if (pending !== invoke) return
+                // A dropped recognizer may send more errors after its first: those are not about the new one.
+                if (pending !== invoke || recognizer !== r) return
                 when (error) {
                     // silence, nothing matched, or cut off by stop: just listen again
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
                     SpeechRecognizer.ERROR_CLIENT, SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> answer(invoke, "")
                     // The recognition service went away (seen on an Honor and a Pixel 11, also while
-                    // nobody speaks): start over with a fresh one, a few times, slower each time.
+                    // nobody speaks): start over with a fresh one, a few times, slower each time: a new
+                    // connection made while the old one still closes is dropped with it.
                     SpeechRecognizer.ERROR_SERVER_DISCONNECTED -> {
                         recognizer?.destroy()
                         recognizer = null
                         if (++disconnects <= 3) {
-                            Handler(Looper.getMainLooper()).postDelayed({ begin(invoke, lang) }, 300L * disconnects)
+                            Handler(Looper.getMainLooper()).postDelayed({ begin(invoke, lang) }, 1_000L * disconnects)
                         } else {
                             disconnects = 0
                             fail(invoke, error)
