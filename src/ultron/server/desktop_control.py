@@ -258,6 +258,11 @@ def focus(hwnd: int) -> bool:
     return _user32.GetForegroundWindow() == hwnd
 
 
+def HALT() -> bool:
+    """Pilot sets this to its stop switch for a run: once true, no more real input."""
+    return False
+
+
 def press(combo: str) -> None:
     """Press e.g. 'f12', 'ctrl+shift+i' with real key events."""
     keys = [k.strip().lower() for k in combo.split("+") if k.strip()]
@@ -269,6 +274,8 @@ def press(combo: str) -> None:
             vks.append(ord(k.upper()))
         else:
             raise ValueError(f"Unknown key: {k}")
+    if HALT():
+        return
     for vk in vks:
         _user32.keybd_event(vk, 0, 0, 0)
     for vk in reversed(vks):
@@ -343,6 +350,8 @@ def click_at(x: int, y: int, *, double: bool = False, right: bool = False) -> No
     """Move the real mouse to screen point (x, y) and click."""
     if GLIDE:
         _glide(int(x), int(y))
+        if HALT():  # Esc while the pointer was flying there
+            return
         CURSOR.update(x=x, y=y, state="click", click_t=time.time())
     _move(int(x), int(y))
     time.sleep(0.05)
@@ -375,6 +384,8 @@ def type_text(text: str, newline: str = "enter") -> None:
     """Type any Unicode text with real key events (no clipboard involved).
     *newline* is the key a line break becomes: shift+enter where Enter would send."""
     for ch in text:
+        if HALT():
+            return
         if GLIDE:  # Pilot's chip shows the text as it goes in
             CURSOR.update(state="typing", typed=CURSOR["typed"] + ch)
         if ch == "\n":
@@ -771,8 +782,13 @@ if _MAC:  # the same names, through the Mac's Accessibility system
         _window,
         _windows,
         focus,
-        press,
     )
+    from ultron.server.mac_desktop import press as _mac_press
+
+    def press(combo: str) -> None:  # noqa: F811
+        """Press a Mac key combo, unless Pilot's stop switch is on."""
+        if not HALT():
+            _mac_press(combo)
 
 
 def _elements(win: Any, limit: int = 120) -> list[_El]:
