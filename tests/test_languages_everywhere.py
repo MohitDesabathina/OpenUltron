@@ -136,6 +136,7 @@ def test_the_hud_voice_speaks_the_chosen_language(monkeypatch):
 
     monkeypatch.setattr(ultron_brain, "_check", lambda *_a, **_k: None)
     monkeypatch.setattr(ultron_voice, "synth", synth)
+    monkeypatch.setattr(ultron_voice, "wav_bytes", lambda *_a: b"RIFF")  # no soundfile
     req = ultron_brain._SpeakRequest(text="Hallo", lang="de")
     ultron_brain.ultron_speak(req, None)
     assert asked == [("Hallo", "de")]
