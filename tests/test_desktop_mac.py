@@ -97,6 +97,8 @@ def test_a_closed_hud_window_is_opened_again(as_mac, monkeypatch):
 
     started = []
     monkeypatch.setattr(ultron_desktop, "_HUD_PROC", [Alive()])
+    # the launch never runs here, so it must not hold the real lock and mutex
+    monkeypatch.setattr(ultron_desktop, "_acquire_hud_launch_guard", lambda: 0)
     monkeypatch.setattr(
         ultron_desktop.threading.Thread, "start", lambda self: started.append(self.name)
     )

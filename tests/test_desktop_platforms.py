@@ -192,6 +192,7 @@ def test_opens_the_hud_in_its_own_window(monkeypatch, tmp_path, system):
     monkeypatch.setattr(d, "HOME_DIR", tmp_path)
     monkeypatch.setattr(d, "_HUD_PROC", [])
     monkeypatch.setattr(d, "_hud_window", lambda: 0)
+    monkeypatch.setattr(d, "_HUD_LAUNCH_LOCK", d.threading.Lock())  # our own
     monkeypatch.setattr(d, "_is_hud", lambda _p: True)
     monkeypatch.setattr(d.subprocess, "Popen", Browser)
     monkeypatch.setattr(d.threading, "Thread", lambda target, **_k: NS(start=target))
