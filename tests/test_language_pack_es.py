@@ -1,11 +1,21 @@
 """The Spanish pack: what a Spanish speaker says approves, refuses or asks for."""
 
 import re
+import sys
 
 import pytest
 
 from ultron import languages
-from ultron.server import assistant_tools, desktop_control, ultron_brain
+from ultron.server import assistant_tools, ultron_brain
+
+# desktop_control drives Windows, so its button checks run there only.
+_windows = pytest.mark.skipif(sys.platform != "win32", reason="Windows desktop control")
+
+
+def _dc():
+    from ultron.server import desktop_control
+
+    return desktop_control
 
 
 def _hits(kind, said):
@@ -166,8 +176,9 @@ def test_a_negated_or_cancelled_reminder_sets_none(said):
     + ["Comprar ahora", "Realizar pedido", "Transferencia", "Autorizar", "Suscribirse"]
     + ["Firmar", "Comentar"],
 )
+@_windows
 def test_buttons_that_send_or_pay_ask_first(name):
-    assert desktop_control._is_risky(name) and desktop_control._is_outbound(name)
+    assert _dc()._is_risky(name) and _dc()._is_outbound(name)
 
 
 @pytest.mark.parametrize(
@@ -175,16 +186,18 @@ def test_buttons_that_send_or_pay_ask_first(name):
     ["Eliminar", "Vaciar papelera", "Descartar cambios", "No guardar", "Restablecer"]
     + ["Desactivar cuenta", "Quitar", "Reemplazar", "Cancelar suscripción", "Anular"],
 )
+@_windows
 def test_buttons_that_destroy_ask_first(name):
-    assert desktop_control._is_risky(name)
+    assert _dc()._is_risky(name)
 
 
 @pytest.mark.parametrize(
     "name",
     ["Guardar", "Abrir", "Siguiente", "Cancelar", "Configuración", "Pagina", "Firma"],
 )
+@_windows
 def test_harmless_buttons_stay_free(name):
-    assert not desktop_control._is_risky(name)
+    assert not _dc()._is_risky(name)
 
 
 @pytest.mark.parametrize(
@@ -204,5 +217,6 @@ def test_secret_fields_are_never_typed_into(name):
 
 
 @pytest.mark.parametrize("name", ["Buscar", "Búsqueda", "Busqueda", "Buscador"])
+@_windows
 def test_search_boxes(name):
-    assert desktop_control._is_search(name)
+    assert _dc()._is_search(name)
