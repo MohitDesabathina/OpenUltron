@@ -1347,7 +1347,9 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
             items = _snapshot(win, fresh=True)
             if any(e.password for e in items):
                 return "A password field is on screen, so I won't type. Please type it yourself."
-            if not any(e.type in _TEXT_BOXES for e in items):
+            # ponytail: a Mac always reports a password box (AXSecureTextField) in
+            # items, and the OCR below is Windows-only, so it runs on Windows alone
+            if not _MAC and not any(e.type in _TEXT_BOXES for e in items):
                 # no text boxes to ask Windows about: read the labels instead
                 lines = _read(win)[0]
                 if lines is None or screen_text.asks_for_secret(lines):
