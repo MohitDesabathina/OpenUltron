@@ -561,6 +561,36 @@ def _click(x: int, y: int, double: bool, right: bool) -> None:
         time.sleep(0.05)
 
 
+def wheel(direction: str) -> None:
+    """One wheel step: 3 lines, like a Windows notch."""
+    lines = {"up": (3, 0), "down": (-3, 0), "left": (0, 3), "right": (0, -3)}
+    v, h = lines[direction]
+    event = Quartz.CGEventCreateScrollWheelEvent(
+        None, Quartz.kCGScrollEventUnitLine, 2, v, h
+    )
+    Quartz.CGEventPost(Quartz.kCGHIDEventTap, event)
+
+
+def drag(start: tuple[int, int], end: tuple[int, int], halt: Any) -> None:
+    """Hold the left button from *start* to *end*, in 20 steps: apps ignore a drag
+    that jumps. The button is let go even when *halt* stops it on the way."""
+    x, y = int(start[0]), int(start[1])
+    _move(x, y)
+    time.sleep(0.1)
+    _mouse(Quartz.kCGEventLeftMouseDown, x, y)
+    try:
+        for i in range(1, 21):
+            if halt():
+                return
+            x = int(start[0] + (end[0] - start[0]) * i / 20)
+            y = int(start[1] + (end[1] - start[1]) * i / 20)
+            _mouse(Quartz.kCGEventLeftMouseDragged, x, y)
+            time.sleep(0.02)
+        time.sleep(0.1)
+    finally:
+        _mouse(Quartz.kCGEventLeftMouseUp, x, y)
+
+
 def esc_down() -> bool:
     return bool(
         Quartz.CGEventSourceKeyState(Quartz.kCGEventSourceStateHIDSystemState, 53)

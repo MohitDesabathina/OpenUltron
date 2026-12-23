@@ -14,7 +14,7 @@ import pytest
 MAC = sys.platform == "darwin"
 _PRIMITIVES = (
     "_cant_look _click _find_hwnd _focused _move _pointer _screen_size _snapshot "
-    "_texts _type_char _window _windows focus press uiautomation"
+    "_texts _type_char _window _windows drag focus press uiautomation wheel"
 ).split()
 
 
@@ -141,6 +141,19 @@ def test_esc_stops_mac_key_presses(mac_dc, monkeypatch):
     monkeypatch.setattr(mac_dc, "HALT", lambda: True)
     mac_dc.press("cmd+w")
     assert pressed == ["cmd+t"]
+
+
+def test_esc_stops_a_mac_scroll_and_drag(mac_dc, monkeypatch):
+    turns, drags = [], []
+    monkeypatch.setattr(mac_dc, "_move", lambda x, y: None)
+    monkeypatch.setattr(mac_dc, "_mac_wheel", turns.append)
+    monkeypatch.setattr(mac_dc, "_mac_drag", lambda a, b, halt: drags.append(halt()))
+    stop = iter([False, False, True])
+    monkeypatch.setattr(mac_dc, "HALT", lambda: next(stop, True))
+    mac_dc.scroll(5, 5, "down", 10)
+    assert turns == ["down", "down"]  # Esc on the third step
+    mac_dc.drag((0, 0), (9, 9))
+    assert drags == [True]  # the Mac drag is handed Pilot's stop switch
 
 
 @mac_only
