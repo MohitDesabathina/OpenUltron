@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import stat
 import sys
 import tempfile
 import time
@@ -257,18 +258,24 @@ def _match_processes(name: str) -> list[psutil.Process]:
     return procs
 
 
-def _dir_size(path: Path, older_than: float) -> tuple[int, int]:
-    size = count = 0
-    for root, _dirs, files in os.walk(path):
-        for f in files:
-            try:
-                st = os.stat(os.path.join(root, f))
-                if st.st_mtime < older_than:
-                    size += st.st_size
-                    count += 1
-            except OSError:
-                pass
-    return size, count
+def _old_temp_files(older_than: float):  # noqa: ANN201
+    """(path, size) of each plain temp file older than *older_than*. Never a socket,
+    link or hidden entry: a running app (on a Mac or Linux too) may still be using it."""
+    for top in _temp_dirs():
+        for root, dirs, files in os.walk(top):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for f in files:
+                path = os.path.join(root, f)
+                try:
+                    st = os.lstat(path)
+                except OSError:
+                    continue
+                if (
+                    not f.startswith(".")
+                    and stat.S_ISREG(st.st_mode)
+                    and st.st_mtime < older_than
+                ):
+                    yield path, st.st_size
 
 
 def _temp_dirs() -> list[Path]:
@@ -426,10 +433,8 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
 
     if name == "clean_temp_files":
         cutoff = time.time() - 86400
-        total = count = 0
-        for d in _temp_dirs():
-            s, c = _dir_size(d, cutoff)
-            total, count = total + s, count + c
+        sizes = [size for _path, size in _old_temp_files(cutoff)]
+        total, count = sum(sizes), len(sizes)
         if not count:
             return "There are no old temp files to clean."
         return {
@@ -492,18 +497,13 @@ def execute(action: str, args: dict[str, Any]) -> str:
     if action == "clean_temp":
         cutoff = time.time() - 86400
         freed = deleted = 0
-        for d in _temp_dirs():
-            for root, _dirs, files in os.walk(d):
-                for f in files:
-                    path = os.path.join(root, f)
-                    try:
-                        st = os.stat(path)
-                        if st.st_mtime < cutoff:
-                            os.remove(path)
-                            freed += st.st_size
-                            deleted += 1
-                    except OSError:
-                        pass  # in use or protected: skip
+        for path, size in list(_old_temp_files(cutoff)):
+            try:
+                os.remove(path)
+                freed += size
+                deleted += 1
+            except OSError:
+                pass  # in use or protected: skip
         return f"Done. Deleted {deleted} temp files and freed about {freed / 2**20:.0f} MB. Files in use were skipped."
 
     if action == "set_startup":

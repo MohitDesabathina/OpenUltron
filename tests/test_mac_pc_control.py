@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
 from types import SimpleNamespace as NS
 
 import psutil
@@ -108,3 +109,29 @@ def test_clipboard_and_volume_for_real():
 def test_system_status_reads_this_computer():
     status = pc.run("system_status", {}, "")
     assert status["disk_c_free_gb"] > 0 and status["top_apps_by_memory"]
+
+
+def test_cleaning_temp_files_only_touches_old_plain_files(monkeypatch, tmp_path):
+    import os
+
+    old = 1_000_000_000  # 2001
+
+    def make(name, when=old):
+        p = tmp_path / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(b"x" * 10)
+        os.utime(p, (when, when))
+        return p
+
+    gone = [make("old.tmp"), make("sub/old.log")]
+    kept = [make(".hidden"), make(".cache/old.tmp"), make("new.tmp", when=time.time())]
+    if hasattr(os, "mkfifo"):  # like an app's socket: not a plain file
+        os.mkfifo(tmp_path / "app.pipe")
+        os.utime(tmp_path / "app.pipe", (old, old))
+        kept.append(tmp_path / "app.pipe")
+    monkeypatch.setattr(pc, "_temp_dirs", lambda: [tmp_path])
+
+    asked = pc.run("clean_temp_files", {}, "")
+    assert asked["confirm"].startswith("I can delete 2 temp files")
+    assert pc.execute("clean_temp", {}).startswith("Done. Deleted 2 temp files")
+    assert not any(p.exists() for p in gone) and all(p.exists() for p in kept)
