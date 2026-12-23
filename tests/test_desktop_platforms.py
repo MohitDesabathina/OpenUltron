@@ -19,14 +19,8 @@ def _on(monkeypatch, system: str) -> None:
 
 
 @pytest.mark.parametrize("system", ["win", "mac", "linux"])
-def test_finds_omniroute_and_adds_the_right_folders(monkeypatch, tmp_path, system):
+def test_adds_the_right_folders(monkeypatch, tmp_path, system):
     _on(monkeypatch, system)
-    monkeypatch.setenv("APPDATA", str(tmp_path))
-    monkeypatch.setattr(d.shutil, "which", lambda n: f"/usr/bin/{n}")
-    found = d._find_omniroute()
-    assert found == (
-        tmp_path / "npm" / "omniroute.cmd" if system == "win" else "/usr/bin/omniroute"
-    )
     monkeypatch.setattr(d, "KEYS", tmp_path / "none.env")
     monkeypatch.setenv("PATH", "start")
     d.load_env()
@@ -39,7 +33,7 @@ def test_starts_omniroute_only_when_installed(monkeypatch, tmp_path, installed):
     monkeypatch.setattr(d, "HOME_DIR", tmp_path)
     monkeypatch.setattr(d, "_uses_local_omniroute", lambda: True)
     monkeypatch.setattr(d, "_port_open", lambda _p: False)
-    monkeypatch.setattr(d, "_find_omniroute", lambda: "omni" if installed else None)
+    monkeypatch.setattr(d, "_omniroute_cmd", lambda: "omni" if installed else None)
     monkeypatch.setattr(d.subprocess, "Popen", lambda cmd, **_k: started.append(cmd))
 
     class Enough(Exception):
@@ -288,6 +282,7 @@ def test_run_starts_the_tray_and_the_orb_in_the_right_order(monkeypatch, system)
     monkeypatch.setattr(d.threading, "Thread", lambda **_k: NS(start=lambda: None))
     app = d.UltronApp.__new__(d.UltronApp)
     app.COLORS, app._image, app.menu = d.UltronApp.COLORS, lambda c: c, lambda: None
+    app.done = False
     app.run()
     first = ["orb", "tray"] if system == "mac" else ["tray"]  # macOS: Tk first
     assert order == [

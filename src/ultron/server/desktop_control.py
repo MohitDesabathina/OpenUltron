@@ -392,7 +392,8 @@ def type_text(text: str, newline: str = "enter") -> None:
             press(newline)
             continue
         _type_char(ch)
-        time.sleep(0.005)
+        # Windows 11 Notepad reads these late: at 5 ms letters repeated and went missing
+        time.sleep(0.02)
 
 
 # -- UI Automation -----------------------------------------------------------------

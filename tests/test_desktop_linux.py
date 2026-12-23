@@ -56,9 +56,9 @@ def _fake_bin(dir_, name):
 
 def test_finds_omniroute_on_path(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path))
-    assert ultron_desktop._find_omniroute() is None
+    assert ultron_desktop._omniroute_cmd() is None
     exe = _fake_bin(tmp_path, "omniroute")
-    assert ultron_desktop._find_omniroute() == str(exe)
+    assert ultron_desktop._omniroute_cmd() == str(exe)
 
 
 def test_finds_a_chromium_family_browser(monkeypatch, tmp_path):
