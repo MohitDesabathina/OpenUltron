@@ -161,16 +161,24 @@ OMNIROUTE_CHAT = f"{ultron_brain.OMNIROUTE}/v1/chat/completions"
 PULL = f"ollama pull {ultron_brain.LOCAL_MODEL}"
 
 
-def test_a_missing_offline_model_says_how_to_install_it(cloud, monkeypatch):
+# A closed local port: refused at once, or on Windows only after the connect timeout.
+closed_port = pytest.mark.parametrize(
+    "down", [httpx.ConnectError("refused"), httpx.ConnectTimeout("timed out")]
+)
+
+
+@closed_port
+def test_a_missing_offline_model_says_how_to_install_it(cloud, monkeypatch, down):
     """Also on the next question, which skips OmniRoute while it is known to be down."""
-    sent = cloud([httpx.ConnectError("refused")], local=404)
+    sent = cloud([down], local=404)
     monkeypatch.setattr(ultron_brain, "_endpoint", lambda m: (OMNIROUTE_CHAT, {}, m))
     assert PULL in _ask()
     assert PULL in _ask() and len(sent) == 1
 
 
-def test_the_plain_reply_says_it_too_instead_of_a_bare_500(cloud):
-    cloud([httpx.ConnectError("refused")], OMNIROUTE_CHAT, "", local=404)
+@closed_port
+def test_the_plain_reply_says_it_too_instead_of_a_bare_500(cloud, down):
+    cloud([down], OMNIROUTE_CHAT, "", local=404)
     r = _post("/v1/ultron/reply")
     assert r.status_code == 503 and PULL in r.json()["detail"]
 
@@ -179,6 +187,24 @@ def test_a_cloud_error_is_not_hidden_by_a_missing_offline_model(cloud):
     cloud([401], local=404)
     said = _ask()
     assert "didn't accept the key" in said and PULL not in said
+
+
+@closed_port
+def test_the_non_streamed_brain_skips_omniroute_after_a_closed_port(monkeypatch, down):
+    asked = []
+
+    def post(url, **kw):
+        asked.append(url)
+        if url == OMNIROUTE_CHAT:
+            raise down
+        answer = {"message": {"content": "Hello from here."}}
+        return httpx.Response(200, json=answer, request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(ultron_brain.httpx, "post", post)
+    monkeypatch.setattr(ultron_brain, "_endpoint", lambda m: (OMNIROUTE_CHAT, {}, m))
+    for _ in range(2):
+        ultron_brain._chat([{"role": "user", "content": "hi"}], False)
+    assert asked.count(OMNIROUTE_CHAT) == 1
 
 
 def test_the_non_streamed_fallback_names_the_missing_model(monkeypatch):

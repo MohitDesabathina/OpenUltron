@@ -641,6 +641,11 @@ def _local_payload(messages: list[dict[str, Any]], *, stream: bool) -> dict[str,
     }
 
 
+# Nothing is listening. Windows takes about 2.3 s to refuse a closed local port, longer
+# than the 2 s connect timeout, so there it shows up as ConnectTimeout.
+_UNREACHABLE = (httpx.ConnectError, httpx.ConnectTimeout)
+
+
 def _skip_dead_omniroute(url: str, headers: dict[str, str]) -> bool:
     return (
         not headers
@@ -744,7 +749,7 @@ def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
         if (
             not headers
             and url == f"{OMNIROUTE}/v1/chat/completions"
-            and isinstance(exc, httpx.ConnectError)
+            and isinstance(exc, _UNREACHABLE)
         ):
             _OMNIROUTE_DOWN_UNTIL = time.monotonic() + 30.0
         logger.warning(
@@ -903,7 +908,7 @@ def _chat_stream(  # -> Generator[str, None, dict]
         if (
             not headers
             and url == f"{OMNIROUTE}/v1/chat/completions"
-            and isinstance(exc, httpx.ConnectError)
+            and isinstance(exc, _UNREACHABLE)
         ):
             _OMNIROUTE_DOWN_UNTIL = time.monotonic() + 30.0
         if not local_down:
@@ -919,7 +924,7 @@ def _chat_stream(  # -> Generator[str, None, dict]
                 # OmniRoute isn't running (an offline setup): the missing model is
                 # the problem to fix. Otherwise the cloud's own error says more.
                 if url == f"{OMNIROUTE}/v1/chat/completions" and isinstance(
-                    exc, httpx.ConnectError
+                    exc, _UNREACHABLE
                 ):
                     raise
             except (httpx.ConnectError, httpx.ConnectTimeout, httpx.HTTPStatusError):
