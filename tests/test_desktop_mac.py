@@ -149,11 +149,10 @@ def boot():
     for st in ("starting", "idle", "hearing"):
         app.set_state(st)
         time.sleep(1.5)
-    print("tray:", app.icon.title, app.icon.visible, app.tray_look[0])
+    print("tray:", app.icon.title, app.icon.visible, app.tray_look[0], flush=True)
     app.quit(app.icon, None)
 app._boot = boot
-app.run()
-print("closed")
+app.run()  # Quit ends the process at once (os._exit), so nothing runs after this
 """
     out = subprocess.run(
         [sys.executable, "-c", code],
@@ -164,4 +163,3 @@ print("closed")
     )
     assert out.returncode == 0, out.stderr
     assert "tray: Ultron: hearing you True hearing" in out.stdout
-    assert out.stdout.strip().endswith("closed"), out.stderr
