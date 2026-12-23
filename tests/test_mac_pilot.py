@@ -226,6 +226,8 @@ def test_desktop_control_is_off_when_it_cant_work(monkeypatch):
     monkeypatch.delenv("ULTRON_DISABLE_DESKTOP_CONTROL")
     monkeypatch.setattr(b.sys, "platform", "darwin")
     monkeypatch.setitem(sys.modules, "ultron.server.mac_desktop", None)
+    # an earlier test on a Mac may have loaded it: hide that copy too
+    monkeypatch.delattr("ultron.server.mac_desktop", raising=False)
     assert not b.desktop_control_enabled()  # installed without the desktop extras
     monkeypatch.setattr(b.sys, "platform", "linux")
     monkeypatch.setitem(pilot_mode.STATE, "on", False)
