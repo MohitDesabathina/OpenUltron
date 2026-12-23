@@ -46,7 +46,10 @@ def test_unchecked_yes_words_do_not_approve(word):
 @pytest.mark.parametrize(
     "name",
     ["Senden", "Jetzt kaufen", "Supprimer", "Eliminar", "Удалить", "إرسال", "送信する"]
-    + ["发送消息", "삭제", "हटाएं", "Gönder", "Move file to Papierkorb"],
+    + ["发送消息", "삭제", "हटाएं", "Gönder", "Move file to Papierkorb"]
+    # Turkish adds endings to the word (found by a Turkish speaker)
+    + ["Gönderin", "İlet", "Onayla", "Siparişi onayla", "Tweetle"]
+    + ["Silin", "Boşalt", "Sıfırla"],
 )
 def test_risky_buttons_are_known_in_other_languages(name):
     assert languages.guard("send", "delete").search(name)
@@ -59,7 +62,11 @@ def test_harmless_buttons_stay_free(name):
     assert not languages.guard("send", "delete").search(name)
 
 
-@pytest.mark.parametrize("name", ["Passwort", "Mot de passe", "Пароль", "パスワード"])
+@pytest.mark.parametrize(
+    "name",
+    ["Passwort", "Mot de passe", "Пароль", "パスワード"]
+    + ["Şifreniz", "Şifrenizi girin", "Parolanız"],
+)
 def test_password_fields_are_known(name):
     assert languages.guard("password").search(name)
 
